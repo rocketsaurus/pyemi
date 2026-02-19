@@ -6,7 +6,7 @@ import glob
 import numpy as np
 import pandas as pd
 from ruamel.yaml import YAML
-import visa
+import pyvisa as visa
 
 
 class BaseInstrument:
