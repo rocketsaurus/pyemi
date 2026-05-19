@@ -20,7 +20,7 @@ class BaseInstrument:
             self.resource_string = f'{self.interface}::{self.id}::INSTR'
         else:
             self.resource_string = resource.upper()
-        
+
         FORMAT = '[%(levelname)s]%(asctime)s - %(message)s'
         logging.basicConfig(level=log_level, format=FORMAT)
         logging.info(f'Resource string: {self.resource_string}')
@@ -30,7 +30,7 @@ class BaseInstrument:
 
         if driver:
             self.load_driver(driver)
-    
+
     def load_driver(self, driver_file):
         yaml=YAML(typ='safe')
         doc = self.driver_folder / Path(driver_file)
@@ -183,13 +183,35 @@ class SpectrumAnalyzer(BaseInstrument):
 
     @mode.setter
     def mode(self, val):
-        command = self.commands['mode']
-        if 'spectrum' in val.lower() or 'san' in val.lower() or 'analyzer' in val.lower():
-            command = command % 'SAN'
-            self._mode = 'SAN'
-        elif 'receiver' in val.lower() or 'emi' in val.lower():
-            command = command % 'REC'
-            self._mode = 'REC'
+        cfg = self.commands['mode']
+        is_spectrum = ('spectrum' in val.lower() or 'san' in val.lower() or 'analyzer' in val.lower())
+        is_receiver = ('receiver' in val.lower() or 'emi' in val.lower())
+        if isinstance(cfg, dict):
+            # Structured form: YAML supplies its own per-instrument tokens, e.g.
+            #   mode:
+            #     set: 'INST:SEL %s'
+            #     spectrum: 'SA'    # Keysight MXE uses 'SA' (not 'SAN')
+            #     receiver: 'EMI'   # Keysight MXE uses 'EMI' (not 'REC')
+            template = cfg.get('set', cfg.get('template'))
+            if is_spectrum:
+                token = cfg.get('spectrum', 'SAN')
+                self._mode = 'SAN'
+            elif is_receiver:
+                token = cfg.get('receiver', 'REC')
+                self._mode = 'REC'
+            else:
+                return
+            command = template % token
+        else:
+            # Legacy form: bare SCPI template string. Tokens hard-coded to 'SAN'/'REC'.
+            if is_spectrum:
+                command = cfg % 'SAN'
+                self._mode = 'SAN'
+            elif is_receiver:
+                command = cfg % 'REC'
+                self._mode = 'REC'
+            else:
+                return
         self.resource.write(command)
 
     @property
@@ -201,7 +223,7 @@ class SpectrumAnalyzer(BaseInstrument):
         command = self.commands['input'] % val
         self._rf_input = val
         self.resource.write(command)
-    
+
     @property
     def format(self):
         command = self.commands['format']['get']
@@ -228,7 +250,7 @@ class SpectrumAnalyzer(BaseInstrument):
     def Trace(self, t):
         return self._Trace(t, self)
 
-    class _Trace: 
+    class _Trace:
         def __init__(self, t, sa):
             self.sa = sa
             self._trace = t
@@ -277,7 +299,7 @@ class SpectrumAnalyzer(BaseInstrument):
     def Marker(self, m):
         return self._Marker(m, self)
 
-    class _Marker: 
+    class _Marker:
         def __init__(self, m, sa):
             self.sa = sa
             self._marker = m
@@ -289,7 +311,26 @@ class SpectrumAnalyzer(BaseInstrument):
 
         @state.setter
         def state(self, val):
-            command = self.sa.commands['marker']['state'] % (self._marker, val)
+            cfg = self.sa.commands['marker']['state']
+            if isinstance(cfg, dict):
+                # Structured form: YAML supplies its own per-instrument tokens, e.g.
+                #   marker:
+                #     state:
+                #       set: 'CALC:MARK%d:MODE %s'
+                #       'on':  'POS'   # Keysight MXE uses POS for enable
+                #       'off': 'OFF'
+                template = cfg.get('set', cfg.get('template'))
+                v = val.lower() if isinstance(val, str) else val
+                if v in (1, '1', 'on', 'enable'):
+                    token = cfg.get('on', cfg.get('enable', 'ON'))
+                elif v in (0, '0', 'off', 'disable'):
+                    token = cfg.get('off', cfg.get('disable', 'OFF'))
+                else:
+                    token = val
+                command = template % (self._marker, token)
+            else:
+                # Legacy form: bare SCPI template string; val passed through as-is.
+                command = cfg % (self._marker, val)
             self._state = val
             self.sa.resource.write(command)
 
@@ -300,7 +341,7 @@ class SpectrumAnalyzer(BaseInstrument):
 
         @frequency.setter
         def frequency(self, val):
-            command = self.sa.commands['marker']['frequency']['set'] 
+            command = self.sa.commands['marker']['frequency']['set']
             f, v = val
             command = command % (self._marker, f, v)
             self.sa.resource.write(command)
@@ -319,7 +360,7 @@ class SpectrumAnalyzer(BaseInstrument):
             '''Moves marker to minimum value'''
             command = self.sa.commands['marker']['min'] % self._marker
             self.sa.resource.write(command)
-        
+
         def center(self):
             '''Centers the frequency span around the marker'''
             command = self.sa.commands['marker']['center'] % self._marker
@@ -424,7 +465,7 @@ class ControllerBase(BaseInstrument):
         '''Starts scanning from upper and lower limits based on # of cycles'''
         command = self.commands['scan']['set']
         self.resource.write(command)
-    
+
     def scan_progress(self):
         '''Returns scan progress'''
         command = self.commands['scan']['get']
@@ -478,7 +519,7 @@ class Turntable(ControllerBase):
     def direction(self):
         command = self.commands['direction']['get']
         return self.resource.query(command)
-        
+
     @direction.setter
     def direction(self, val):
         if val == -1 or 'cc' in val.lower():
@@ -575,7 +616,7 @@ class DualController(BaseInstrument):
         '''Starts scanning from upper and lower limits based on # of cycles'''
         command = self.commands['scan']['set'] % self._device
         self.resource.write(command)
-    
+
     def scan_progress(self):
         '''Returns scan progress'''
         command = self.commands['scan']['get'] % self._device
@@ -630,7 +671,7 @@ if __name__ == "__main__":
     '''
     sa = SpectrumAnalyzer(gpib=20, driver='esw.yaml')
     print(sa)
-    
+
     # Tower/Turntable example
     controller = DualController(gpib=7, driver='emcenter.yaml', log_level=logging.DEBUG)
 
@@ -649,7 +690,7 @@ if __name__ == "__main__":
 
     # Signal generator example
     sg = SignalGenerator(tcpip='10.0.0.11', driver='smw200a.yaml', log_level=logging.INFO)
-    
+
     # Reset instrument
     sg.reset()
 
@@ -660,7 +701,7 @@ if __name__ == "__main__":
     # Turn rf output on
     sg.output = 1
     print(sg.output)
-    
+
     # Set output signal level
     sg.level = -20
     print(sg.level)
@@ -671,10 +712,10 @@ if __name__ == "__main__":
 
     # Close connection
     sg.resource.close()
-    
+
     # Spectrum analyzer example
     sa = SpectrumAnalyzer(tcpip='10.0.0.10', driver='esw.yaml', log_level=logging.INFO)
-    
+
     # Reset instrument
     sa.reset()
 
@@ -688,7 +729,7 @@ if __name__ == "__main__":
     # Create trace object tied to trace 1 and read its contents as a pandas dataframe
     t1 = sa.Trace(1)
     print(t1.dataframe())
-    
+
     # Create a marker object tied to marker 1
     m1 = sa.Marker(1)
 

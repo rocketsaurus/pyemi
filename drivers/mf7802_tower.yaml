@@ -1,0 +1,39 @@
+---
+# Frankonia MF-7802 - Antenna Tower (mast)
+# Default GPIB address: 8
+# Source: MF-7802 GPIB command manual (Antenna Tower section)
+# Use with pyemi.instruments.Tower
+
+position:
+  set: 'CP%s'      # CPxxx.x  -- value range: LL ~ UL
+  get: 'CP?'
+
+speed:
+  set: 'SS# %s'    # SS# xx  -- xx: 1..maximum
+  # get: not provided by MF-7802
+
+direction:
+  set:
+    up: 'UP'
+    down: 'DN'
+    stop: 'ST'
+  # get: not provided by MF-7802
+
+polarity:
+  set: 'P%s'       # PV (vertical) | PH (horizontal)
+  get: 'P?'        # response: 1 = Vertical, 0 = Horizontal
+
+# --- Extra commands from the manual not exposed by Tower today ---
+# Available if you extend the Python facade later:
+limits:
+  lower:
+    set: 'LL%s'    # 100.0 ~ X00.0  (X=2 for MFA-240, 4 for MFA-440)
+    get: 'LL?'
+  upper:
+    set: 'UL%s'
+    get: 'UL?'
+seek:
+  target:
+    set: 'TG%s'
+    get: 'TG?'
+  go: 'SK'         # seek previously specified target

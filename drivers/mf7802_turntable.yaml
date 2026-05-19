@@ -1,0 +1,35 @@
+---
+# Frankonia MF-7802 - Turntable
+# Default GPIB address: 9
+# Source: MF-7802 GPIB command manual (Turntable section)
+# Use with pyemi.instruments.Turntable
+
+position:
+  set: 'CP%s'      # CPxxx.x  -- value range: CL ~ WL
+  get: 'CP?'
+
+speed:
+  set: 'SS# %s'    # SS# xx  -- xx: 1..maximum
+  # get: not provided by MF-7802
+
+direction:
+  set:
+    clockwise: 'CW'
+    counterclockwise: 'CC'
+    stop: 'ST'
+  # get: not provided by MF-7802
+
+# --- Extra commands from the manual not exposed by Turntable today ---
+# Available if you extend the Python facade later:
+limits:
+  lower:
+    set: 'CL%s'    # -200 ~ 380
+    get: 'CL?'
+  upper:
+    set: 'WL%s'    # -200 ~ 380
+    get: 'WL?'
+seek:
+  target:
+    set: 'TG%s'
+    get: 'TG?'
+  go: 'SK'         # seek previously specified target

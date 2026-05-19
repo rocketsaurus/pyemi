@@ -1,0 +1,91 @@
+---
+# Keysight N9038B MXE EMI Receiver - SCPI driver for pyemi.SpectrumAnalyzer
+# Verified against: Keysight MXE User/Programmer's Reference (9018-04666.pdf)
+#
+# Uses the structured `mode` and `marker.state` forms supported by
+# instruments.py (post-fix). Earlier YAMLs use the bare-string form for
+# these keys; both forms are honored by the Python facade.
+
+mode:
+  set:      'INST:SEL %s'
+  spectrum: 'SA'    # Keysight MXE: Spectrum Analyzer mode
+  receiver: 'EMI'   # Keysight MXE: EMI Receiver mode
+
+# RF input selection (Input 1 / Input 2). X-Series standard.
+input: 'INP:TYPE INPUT%d'
+
+amplitude:
+  units:
+    set: 'UNIT:POW %s'   # DBM | DBMV | DBMA | V | W | A | DBUV | DBUA | DBPW | DBUVM
+    get: 'UNIT:POW?'
+
+frequency:
+  center:
+    set: 'FREQ:CENT %d%s'   # {value}{unit}
+    get: 'FREQ:CENT?'
+  start:
+    set: 'FREQ:STAR %d%s'
+    get: 'FREQ:STAR?'
+  stop:
+    set: 'FREQ:STOP %d%s'
+    get: 'FREQ:STOP?'
+  span:
+    set: 'FREQ:SPAN %d%s'
+    get: 'FREQ:SPAN?'
+
+rbw:
+  set: 'BAND %d%s'     # [:SENSe]:BANDwidth[:RESolution] <freq>
+  get: 'BAND?'
+
+vbw:
+  set: 'BAND:VID %d%s' # [:SENSe]:BANDwidth:VIDeo <freq>
+  get: 'BAND:VID?'
+
+sweep:
+  time: 'SWE:TIME %d%s'
+  mode:
+    continuous: 'INIT:CONT ON'
+    single:     'INIT:CONT OFF'
+    get:        'INIT:CONT?'
+  points:
+    set: 'SWE:POIN %d'
+    get: 'SWE:POIN?'
+
+format:
+  get:    'FORM:DATA?'
+  ascii:  'FORM:DATA ASCii'
+  binary: 'FORM:DATA %s,%d'   # %s in {REAL, INT}; %d in {32, 64}
+
+trace:
+  # Keysight uses TRAC<n>:TYPE, not DISP:TRAC<n>:MODE.
+  mode:
+    # Accepts: WRITe | MAXHold | MINHold | AVERage | VIEW | BLANk
+    set: 'TRAC%d:TYPE %s'
+    get: 'TRAC%d:TYPE?'
+  detector:
+    # Keysight: [:SENSe]:DETector:TRACe<n> AVER|NEG|NORM|POS|SAMP|RMS|QPE|EAV|RAV
+    set: 'DET:TRAC%d %s'
+    get: 'DET:TRAC%d?'
+  values: 'TRAC? TRACE%d'
+
+marker:
+  # Structured form: MXE expects POS/OFF (not ON/OFF) on :CALC:MARK<n>:MODE.
+  state:
+    set: 'CALC:MARK%d:MODE %s'
+    'on':  'POS'
+    'off': 'OFF'
+  max:    'CALC:MARK%d:MAX'
+  min:    'CALC:MARK%d:MIN'
+  center: 'CALC:MARK%d:CENT'    # MXE uses :CALC:MARK:CENT (not :FUNC:CENT)
+  frequency:
+    set: 'CALC:MARK%d:X %d%s'   # marker, value, unit
+    get: 'CALC:MARK%d:X?'
+  amplitude: 'CALC:MARK%d:Y?'
+
+# --- EMI-receiver-mode helpers (not exposed by SpectrumAnalyzer facade) ---
+# Useful via raw resource writes after switching to EMI mode:
+emi:
+  bandwidth_type:  'BAND:TYPE %s'      # DB3 | DB6 (CISPR uses 6 dB)
+  bandwidth_shape: 'BAND:SHAP %s'      # GAUSsian | FLATtop
+  marker:
+    measure: 'MEAS:EMI:MARK%d?'        # Get EMI marker measurement (QP/EAV/RAV)
